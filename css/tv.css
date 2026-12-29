@@ -1,0 +1,48 @@
+body{background:#8a6a24;overflow:hidden}
+#play{position:fixed;inset:0;display:grid;place-items:center}
+#view{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;overflow:clip;background:#b99a35 url(../zoo/z/low.jpg) 0 0/100% 100%}
+#gl{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .4s}#gl.up{opacity:1}
+.idle{cursor:none}
+/* everything over the zoo is laid out at 1280 x 720 and scaled to the screen as one */
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none}
+.layer{position:absolute;inset:0;transition:opacity .35s}.layer.off{opacity:0}
+
+.sign{position:absolute;bottom:26px;display:flex;flex-direction:column;align-items:center;animation:rise .6s cubic-bezier(.3,1.35,.5,1) backwards}
+.say{position:relative;z-index:1;width:calc(100% - 8px);height:128px;border-radius:34px;background:var(--paper);border:6px solid var(--ink);display:flex;align-items:center;justify-content:center;text-align:center;font:400 30px/1.12 var(--title);padding:0 10px}
+.sign>svg{position:relative;z-index:2;margin-top:-8px;width:60px;height:40px;flex:none}
+.sign .who{display:flex;align-items:flex-end;justify-content:center;transform-origin:50% 100%;animation:breathe 3.4s ease-in-out infinite}
+.sign img{display:block;max-width:100%;max-height:100%;filter:drop-shadow(0 10px 5px rgba(40,24,6,.45))}
+.sign.done{opacity:.55}.sign.done .say{background:#e7e0c0}
+.sign.picked .who{animation:hop .6s 2}
+.sign .tick{width:34px;height:34px;margin-right:8px;flex:none}
+
+.asker{position:absolute;transform-origin:50% 100%;animation:rise .7s cubic-bezier(.3,1.35,.5,1) backwards}
+.asker .shade{position:absolute;left:4%;right:4%;bottom:-12px;height:32px;border-radius:50%;background:rgba(40,24,6,.32)}
+.asker .in{position:relative;transform-origin:50% 100%;animation:breathe 3.4s ease-in-out infinite}
+.asker img{display:block;width:100%;transform:scaleX(-1)}
+.asker.talk .in{animation:talk .34s 5,breathe 3.4s 1.7s ease-in-out infinite}
+.asker.yay .in{animation:hop .55s 3,breathe 3.4s 1.65s ease-in-out infinite}
+.bubble{position:absolute;left:376px;top:30px;width:878px;height:566px;transform-origin:0 70%;transition:transform .45s cubic-bezier(.3,1.35,.5,1),opacity .2s}
+.bubble.shut{transform:scale(.2);opacity:0}
+.bubble .card{position:absolute;inset:0;padding:0;border-radius:56px}
+.bubble .paper{position:absolute;inset:0;border-radius:56px;background:var(--paper);border:7px solid var(--ink)}
+.bubble .hold{position:absolute;inset:34px 38px}
+.bubble .tail{position:absolute;overflow:visible;left:0;top:0;width:10px;height:10px}
+@keyframes rise{from{transform:translateY(520px)}}
+@keyframes breathe{50%{transform:scale(1.008,1.018)}}
+@keyframes talk{50%{transform:rotate(1.6deg) scale(1.01,.985)}}
+@keyframes hop{0%,100%{transform:none}12%{transform:scale(1.05,.92)}50%{transform:translateY(-46px) scale(.98,1.03)}88%{transform:scale(1.05,.93)}}
+
+#paws{position:absolute;bottom:26px;display:flex;align-items:center;gap:12px;height:66px;padding:0 18px 0 22px;border-radius:40px;background:var(--paper);border:5px solid var(--ink);translate:-50% 0;transition:opacity .35s,left .5s,bottom .5s}
+#paws.cats{bottom:630px}
+#paws svg{width:44px;height:44px;fill:#e2cfae;stroke:var(--ink);stroke-width:2.4}#paws svg.y{fill:var(--gold)}
+#paws svg.new{animation:stamp .7s cubic-bezier(.3,1.5,.5,1)}@keyframes stamp{from{transform:scale(3.2) rotate(-30deg);opacity:0}}
+#paws i{width:30px;height:5px;border-radius:3px;background:var(--ink);opacity:.35}#paws img{height:52px;max-width:74px;object-fit:contain}
+#paws.full img{animation:hop .6s infinite}
+
+#cover{position:absolute;inset:0;display:grid;place-items:center;background:rgba(61,34,16,.35)}
+#cover button{border:0;background:var(--gold);border:5px solid var(--ink);border-radius:60px;padding:26px 54px;font:400 40px/1 var(--title);box-shadow:0 9px 0 var(--ink)}
+#cover button:active{transform:translateY(5px);box-shadow:0 4px 0 var(--ink)}
+#cover p{margin-top:26px;text-align:center;background:var(--cream);border:3px solid var(--ink);border-radius:16px;padding:8px 18px;font-size:17px;font-weight:700}
+#cover div{display:flex;flex-direction:column;align-items:center}
+#sorry{position:absolute;left:3%;top:3%;max-width:60%;padding:10px 18px;border-radius:14px;background:var(--cream);border:3px solid var(--ink)}
