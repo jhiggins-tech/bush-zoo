@@ -8,7 +8,7 @@ It is a plain static site. There is no server and nothing to build. Questions, p
 
 1. Set the TV up as an extended display and open `host.html` in Chrome.
 2. Press **Open the TV window**, drag that window to the TV, and press **Start the zoo** on it. That turns on sound and full screen.
-3. Run everything from the host window. The big button (or the space bar) is always the next step: bring in an animal, show the signs, *Found it!*, next question, grow the zoo.
+3. Run everything from the host window. The big button (or the space bar) is always the next step: bring in an animal, show the categories, *Found it!*, next question, grow the zoo.
 
 Both windows must be in the same browser and the same profile. Either can be closed or reloaded without losing anything.
 
@@ -20,11 +20,15 @@ Both windows must be in the same browser and the same profile. Either can be clo
 
 ## How a session runs
 
-1. **Meet an animal.** The camera flies to an empty patch, the animal walks on with its name, its home is built, and its sign goes up. Each beat waits for the host, who has a cue card to read out. The order is kangaroo, koala, crocodile, lorikeet, wombat, echidna.
-2. **A round.** The kids pick a sign. Five questions are dealt from that category, ones never used first and then the ones used longest ago, so a category can hold as many questions as you like and never runs dry.
+1. **Meet an animal.** The camera flies to an empty patch, the animal walks on with its name, its home is built, and its category opens. Each beat waits for the host, who has a cue card to read out. The order is kangaroo, koala, crocodile, lorikeet, wombat, echidna.
+2. **A round.** The kids pick a category. Five questions are dealt from that category, ones never used first and then the ones used longest ago, so a category can hold as many questions as you like and never runs dry.
 3. **The zoo changes.** Finishing the round brings the next animal, or an upgrade once all six are in.
 
 A category with fewer than five questions has shorter rounds. A set can have up to six categories, one for each animal. Filling the zoo takes 25 rounds.
+
+## The map view
+
+The host can put the map on the TV at any time, from **Map view** on the host window: the whole map, a close look at any home that has been built, or **Auto scroll**, where the camera slowly wanders from place to place by itself. A round that is under way waits, and the big button carries on with it.
 
 ## Questions
 
@@ -45,7 +49,7 @@ Then open http://localhost:8000. Each address has its own storage, so move sets 
 - `js/state.js` what the windows share: the host owns it, `localStorage` keeps it, a `BroadcastChannel` carries it
 - `js/sets.js` the question format, and storage in IndexedDB
 - `js/card.js` the self-arranging card, used by the TV, the host and the builder
-- `js/scene.js` and `zoo/` the painted zoo, drawn in one WebGL 2 canvas
+- `js/scene.js` and `zoo/` the painted zoo, drawn in one WebGL 2 canvas; `js/roam.js` is the path auto scroll follows
 - `sets/starter.json` 60 questions to begin with
 
 ## Other people's work
