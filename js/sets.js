@@ -12,7 +12,7 @@ const KINDS = [['iVBOR', 'png'], ['/9j/', 'jpeg'], ['R0lGOD', 'gif'], ['UklGR', 
 // A picture's address, ready for <img>. Bare base64 gets the label it is missing.
 export function imageUrl(v) { const s = String(v ?? '').trim(), k = KINDS.find(([a]) => s.startsWith(a)); return !isImage(s) ? '' : k ? `data:image/${k[1]};base64,${s}` : s; }
 
-// The animals that ask questions, in the order they arrive. Each has one category, and its sign opens when it moves in.
+// The animals that ask questions, in the order they arrive. Each has one category, which opens when it moves in.
 export const ANIMALS = { roo: 'Kangaroo', koala: 'Koala', croc: 'Crocodile', lori: 'Lorikeet', wombat: 'Wombat', echidna: 'Echidna' };
 export const ARRIVALS = Object.keys(ANIMALS);
 // Which animal has which category: the ones chosen in the builder first, then whoever is left, in order.

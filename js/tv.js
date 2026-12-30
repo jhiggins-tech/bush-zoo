@@ -3,7 +3,7 @@
 /* global STEPS */
 import { h, fill, has } from './common.js';
 import { getSet, animalOf, animalPicture, ANIMALS, ARRIVALS, isAudio } from './sets.js';
-import { loadState, revealAt, channel, openSigns, BATCH } from './state.js';
+import { loadState, revealAt, channel, openCategories, BATCH } from './state.js';
 import { Card } from './card.js';
 import { audio, sound } from './effects.js';
 import * as scene from './scene.js';
@@ -13,7 +13,7 @@ const $ = (i) => document.getElementById(i), INK = '#3d2210';
 const POSE = { koala: [301, 400, 24, 0.75, 0.37], lori: [361, 370, -34, 0.97, 0.17], roo: [329, 400, -4, 0.95, 0.36], wombat: [352, 299, 0, 0.94, 0.46], croc: [452, 176, -104, 0.97, 0.48], echidna: [366, 246, -52, 0.97, 0.7] };
 const PAW = '<ellipse cx="20" cy="27" rx="10.5" ry="8.5"></ellipse><circle cx="7" cy="17" r="4.4"></circle><circle cx="15.3" cy="9.5" r="4.6"></circle><circle cx="24.7" cy="9.5" r="4.6"></circle><circle cx="33" cy="17" r="4.4"></circle>';
 
-let S = loadState(), set = null, setKey = '', shown = S.step, growing = false, party = S.party, view = '', card = null, clip = null, clipKey = '', blocked = false, started = false;
+let S = loadState(), set = null, setKey = '', shown = S.step, growing = false, party = S.party, view = '', aimed = 'all', card = null, clip = null, clipKey = '', blocked = false, started = false;
 const send = channel((m) => {
   if (m.type === 'state') { S = m.state; if (m.act) begin(); apply(); }
   if (m.type === 'ask-tv') report();
@@ -48,7 +48,7 @@ async function follow() {
   if (S.step > shown) {
     overlay('zoo'); growing = true; report();
     while (S.step > shown) { const from = shown; await scene.grow(() => { shown++; if (S.effects) sound('grow'); report(); }, S.mode === 'meet'); if (shown === from) { shown = S.step; scene.jump(shown); } }
-    growing = false;
+    growing = false; aimed = '';
   }
   if (S.party !== party) { party = S.party; scene.party(); if (S.effects) sound('grow'); }
   overlay(S.mode);
@@ -58,8 +58,7 @@ function overlay(mode) {
   const q = mode === 'card' ? questionNow() : null; if (mode === 'card' && !q) mode = 'zoo'; if ((mode === 'cats' && !set) || (mode === 'meet' && !S.meet)) mode = 'zoo';
   const next = mode === 'card' ? `card/${q.id}/${S.found}/${S.at}/${setKey}` : mode === 'meet' ? `meet/${S.meet.a}/${S.meet.beat}` : `${mode}/${setKey}/${mode === 'cats' ? `${S.step}/${S.meet?.a || ''}` : ''}`;
   if (next !== view) {
-    const was = view.split('/')[0]; view = next;
-    if (mode === 'zoo' && was !== 'zoo' && S.step === shown) scene.lookOut();
+    view = next;
     if (mode === 'cats') { scene.lookOut(); drawCats(); }
     if (mode === 'card') drawAsk(q);
     if (mode === 'meet') { scene.lookHome(S.meet.a); if (S.meet.beat === 2) drawMeet(S.meet.a); }
@@ -67,6 +66,7 @@ function overlay(mode) {
     for (const [id, yes] of Object.entries(on)) { const box = $(id); box.classList.toggle('off', !yes); if (!yes) setTimeout(() => { if (box.classList.contains('off')) fill(box); }, 700); }
     if (mode !== 'card') { asking = ''; card = null; }
   }
+  if (mode !== 'zoo') aimed = ''; else if (S.step === shown && aimed !== S.map) { aimed = S.map; scene.lookMap(aimed); }          // the map view: all of it, one enclosure, or wandering
   paws(mode); play(mode === 'card' ? q : null);
 }
 
@@ -78,14 +78,14 @@ function drawMeet(a) {
 }
 
 /* ---------- the categories ---------- */
-// One sign for each animal living in the zoo. The newest one pops up last, on its own.
+// Category selection: one category for each animal living in the zoo. The newest one pops up last, on its own.
 function drawCats() {
-  const signs = openSigns(set, S.step), n = Math.max(1, signs.length), w = Math.min(290, 1244 / n);
-  fill($('cats'), signs.map(({ t, i, a }, k) => {
+  const open = openCategories(set, S.step), n = Math.max(1, open.length), w = Math.min(290, 1244 / n);
+  fill($('cats'), open.map(({ t, i, a }, k) => {
     const [pw, ph] = POSE[a], z = Math.min((w - 10) / pw, 270 / ph), late = S.meet?.a === a && n > 1;
     const longest = Math.max(...t.name.split(/\s+/).map((x) => x.length), 1), size = Math.min(30, (w - 44) / (longest * 0.79), t.name.length > 22 ? 24 : 30);
     const tail = h('span', {}); tail.innerHTML = `<svg viewBox="0 0 60 40" aria-hidden="true"><path d="M6 3L22 34L50 3" fill="#fffaf0" stroke="${INK}" stroke-width="6" stroke-linejoin="round"></path></svg>`;
-    return h('div', { class: 'sign', style: `left:${(1280 - n * w) / 2 + k * w}px;width:${w}px;bottom:${k % 2 ? 62 : 24}px;animation-delay:${late ? n * 90 + 700 : k * 90}ms` },
+    return h('div', { class: 'category', style: `left:${(1280 - n * w) / 2 + k * w}px;width:${w}px;bottom:${k % 2 ? 62 : 24}px;animation-delay:${late ? n * 90 + 700 : k * 90}ms` },
       h('div', { class: 'say', style: `font-size:${size}px` }, h('span', {}, t.name || `Category ${i + 1}`)), tail.firstChild,
       h('div', { class: 'who', style: `width:${pw * z}px;height:${ph * z}px;animation-delay:-${k * 0.7}s` }, h('img', { src: animalPicture(a), alt: ANIMALS[a] })));
   }));

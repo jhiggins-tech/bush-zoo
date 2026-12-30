@@ -1,6 +1,7 @@
 // The painted zoo: camera, painting each upgrade on, and who lives there. The drawing itself is in
 // zoo/*.js (plain scripts, loaded first): Gfx, Zoo, People, STEPS and LAYERS come from there.
 /* global Gfx, Zoo, People, STEPS, LAYERS */
+import { roam } from './roam.js';
 const W = 1536, H = 864, rm = matchMedia('(prefers-reduced-motion: reduce)');
 const LOOK = { roo: [352, 200, 2.15], koala: [392, 520, 2.25], croc: [1137, 488, 1.92], aviary: [672, 440, 3.2], wombat: [1110, 142, 3], echidna: [790, 190, 3.5], gate: [752, 716, 2.4] };
 const HOME = { roo: 'roo', koala: 'koala', croc: 'croc', lori: 'aviary', wombat: 'wombat', echidna: 'echidna' };
@@ -30,17 +31,24 @@ async function show(k, s, live) {
 }
 
 /* the camera. put = where on the screen (0 to 1) the place being looked at should sit */
-const cam = [1.02, 0, 0], from = [1.02, 0, 0], to = [1.02, 0, 0]; let cam0 = -1e9;
+const cam = [1.02, 0, 0], from = [1.02, 0, 0], to = [1.02, 0, 0], drift = [0, 0, 0]; let cam0 = -1e9, walk = null, walk0 = 0;
+const fit1 = (v, s, e) => Math.min(-e * s, Math.max(100 - 100 * s + e * s, v * 100)) / 100;          // e keeps the outermost sliver of the painting off screen
 function camera(k, now, put = [0.5, 0.5], near = 1) {
-  const [x, y, z] = k ? [LOOK[k][0], LOOK[k][1], LOOK[k][2] * near] : [W / 2, H / 2, 1.02], fit = (v, s, e, p) => Math.min(-e * s, Math.max(100 - 100 * s + e * s, p * 100 - v * s)) / 100;   // e keeps the outermost sliver of the painting off screen
-  const old = to.join();
+  const [x, y, z] = k ? [LOOK[k][0], LOOK[k][1], LOOK[k][2] * near] : [W / 2, H / 2, 1.02], fit = (v, s, e, p) => fit1(p - v * s / 100, s, e), old = walk ? '' : to.join();
   to[0] = z; to[1] = fit(x / W * 100, z, 0.5, put[0]); to[2] = fit(y / H * 100, z, 0.9, put[1]); if (to.join() === old && !now) { return performance.now() - cam0 < 1800; }          // already there, or on the way
+  if (!walk || now || rm.matches) drift.fill(0); walk = null;          // leaving a walk, the camera carries its last bit of speed into the move
   for (let i = 0; i < 3; i++) from[i] = cam[i];
   cam0 = now || rm.matches ? -1e9 : performance.now(); return true;
 }
 export const lookAt = (animal, now) => camera(HOME[animal] || null, now, [0.3, 0.52], animal === 'croc' ? 1.3 : 1);
 export const lookHome = (animal, now) => camera(HOME[animal], now);
 export const lookOut = (now) => camera(null, now);
+// The map view: 'all' of it, one enclosure by its name in LOOK, or 'roam' to wander around by itself.
+export function lookMap(k) {
+  if (k !== 'roam') return camera(LOOK[k] ? k : null);
+  if (walk) return; const z = cam[0], done = STEPS.slice(0, at).map((s) => s[0]);
+  walk = roam([(0.5 - cam[1]) / z * W, (0.5 - cam[2]) / z * H, z], LOOK, (n) => done.includes(n), [W, H], [0.0051, 0.0091]); walk0 = performance.now();
+}
 
 /* one picture per screen refresh. If the card can't keep up the picture is drawn smaller; once it is
    comfortably ahead again it goes back up a step, and gives up on sizes that keep failing */
@@ -56,8 +64,16 @@ export const info = () => `${Math.round(fps)} frames a second at ${cvs?.width} x
 
 function frame(t) {
   requestAnimationFrame(frame); const ms = t - seenT; seenT = t; if (!plate.length) return; pace(ms); fit();
-  const c = (t - cam0) / 1800, e = glide(c); for (let i = 0; i < 3; i++) cam[i] = from[i] + (to[i] - from[i]) * e; Gfx.begin(cam);
-  const all = Object.values(land).flat(), busy = c < 1 || all.some((o) => o.d && t - o.t0 < o.d);
+  const c = (t - cam0) / 1800;
+  if (walk) {
+    const [x, y, z] = walk(Math.max(0, t - walk0) / 1000), next = [z, fit1(0.5 - x / W * z, z, 0.5), fit1(0.5 - y / H * z, z, 0.9)];
+    for (let i = 0; i < 3; i++) { if (ms > 0 && ms < 200) drift[i] = (next[i] - cam[i]) / ms; cam[i] = next[i]; }
+  } else {
+    const e = glide(c), left = c < 1 ? Math.max(0, t - cam0) * (1 - c) ** 3 : 0; for (let i = 0; i < 3; i++) cam[i] = from[i] + (to[i] - from[i]) * e + drift[i] * left;
+    if (left) { cam[1] = fit1(cam[1], cam[0], 0.5); cam[2] = fit1(cam[2], cam[0], 0.9); }
+  }
+  Gfx.begin(cam);
+  const all = Object.values(land).flat(), busy = walk || c < 1 || all.some((o) => o.d && t - o.t0 < o.d);
   Gfx.still(busy ? '' : cam.join() + plate.length + all.map((o) => o.L[0]).join(), () => {
     for (const p of plate) Gfx.pic(...p);
     for (const o of all) { const u = o.d ? Math.min(1, Math.max(0, (t - o.t0) / o.d)) : 1; Gfx.pic(o.t, ...o.L.slice(1), u >= 1 ? 1 : melt(u), 0, 0); }
