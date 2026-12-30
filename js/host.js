@@ -50,12 +50,13 @@ const found = () => step(() => { const q = question(); S.reveal = { ms: revealAt
 const endRound = () => Object.assign(S, { round: null, paws: 0, topic: null, qid: null, found: false });
 const unlock = () => step(() => { endRound(); toMap(); if (S.step < UPGRADES) S.step++; else S.party++; });
 // An animal arrives in three beats, each waiting for the host to finish talking: the empty patch, the animal, its home.
+const arriving = () => S.mode === 'meet' && S.meet.beat < 3;          // on its way, but not yet living in the zoo
 const meet = () => step(() => { endRound(); S.meet = { a: coming(), beat: 1 }; S.mode = 'meet'; });
 const beat = () => step(() => { S.meet = { ...S.meet, beat: S.meet.beat + 1 }; if (S.meet.beat === 3) S.step++; });
 // The big button is always the next sensible thing, so a whole session can be run from it (or the space bar).
 function main() {
   if (!set) return { label: 'Choose a question set', off: true };
-  if (S.mode === 'meet' && S.meet.beat < 3) return { label: S.meet.beat === 1 ? `Bring in ${the(S.meet.a)}` : 'Build its home', go: beat };
+  if (arriving()) return { label: S.meet.beat === 1 ? `Bring in ${the(S.meet.a)}` : 'Build its home', go: beat };
   if (S.mode === 'card' && !S.found) return { label: 'Found it!', go: found };
   if (complete()) return coming() ? { label: 'Meet the next animal!', go: meet } : { label: S.step < UPGRADES ? 'Grow the zoo!' : 'Celebrate!', go: unlock };
   if (S.round) return { label: S.mode === 'card' ? 'Next question' : `Carry on with ${roundTopic().name || 'the round'}`, go: () => ask(roundTopic(), dealt()) };
@@ -93,9 +94,10 @@ function paintTop() {
   $('.warn').hidden = !say; $('.warn').textContent = say;
 }
 const cue = ({ a, beat }) => h('div', { class: 'cue' }, h('img', { src: animalPicture(a), alt: '' }), h('div', {}, h('b', {}, ANIMALS[a]), h('p', {}, cueFor(set, a)), h('p', { class: 'fine' }, ['', 'The TV shows an empty patch. Who could be coming?', `The TV shows ${the(a)} and its name.`, 'The TV shows its new home being built.'][beat])));
-// What the TV shows of the map, whenever the host likes. An animal still arriving keeps the camera, so there only the whole map is offered.
+// What the TV shows of the map, whenever the host likes. It is hidden while an animal is arriving: leaving then would lose the animal the kids have earned.
 function mapPanel() {
-  const arriving = S.mode === 'meet' && S.meet.beat < 3, look = (k, label) => btn(label, () => showMap(k), S.mode === 'zoo' && S.map === k ? 'on' : '', { disabled: arriving && k !== 'all', 'aria-pressed': String(S.mode === 'zoo' && S.map === k) });
+  if (arriving()) return null;
+  const look = (k, label) => btn(label, () => showMap(k), S.mode === 'zoo' && S.map === k ? 'on' : '', { 'aria-pressed': String(S.mode === 'zoo' && S.map === k) });
   const homes = [...ORDER, 'gate'].filter(built);
   return h('div', { class: 'panel' }, h('h2', {}, 'Map view'), h('div', { class: 'tools' }, look('all', 'Whole map'), look('roam', 'Auto scroll')),
     homes.length ? h('div', { class: 'tools', role: 'group', 'aria-label': 'Zoom in on' }, h('span', { class: 'fine' }, 'Zoom in on'), homes.map((k) => look(k, HOMES[k][0].toUpperCase() + HOMES[k].slice(1)))) : null);
@@ -134,7 +136,7 @@ function paintSide() {
     h('div', { class: 'panel' }, h('div', { class: 'paws' }, Array.from({ length: size() }, (_, i) => h('i', { class: i < S.paws ? 'y' : '' })), complete() ? 'Round finished' : S.round ? `${size() - S.paws} more this round` : 'No round going'),
       h('div', { class: 'meter', role: 'img', 'aria-label': `${S.step} of ${UPGRADES} upgrades` }, h('div', { style: `width:${S.step / UPGRADES * 100}%` })),
       h('p', { class: 'fine' }, `${S.step} of ${UPGRADES} upgrades built. ${S.step < UPGRADES ? `Next: ${HOMES[STEPS[S.step]]}.` : 'The zoo is finished!'}`),
-      h('div', { class: 'tools' }, btn('Grow the zoo now', () => step(() => { toMap(); S.step++; }), '', { disabled: S.step >= UPGRADES }), btn('Take one upgrade back', () => step(() => { if (S.mode === 'meet') toMap(); S.step--; if (S.round && !open().some((x) => x.t.id === S.round.topic)) { endRound(); if (S.mode === 'card') toMap(); } }), '', { disabled: !S.step }),
+      h('div', { class: 'tools' }, btn('Grow the zoo now', () => step(() => { toMap(); S.step++; }), '', { disabled: S.step >= UPGRADES }), btn('Take one upgrade back', () => step(() => { if (S.mode === 'meet') toMap(); S.step--; if (S.round && !open().some((x) => x.t.id === S.round.topic)) { endRound(); if (S.mode === 'card') toMap(); } }), '', { disabled: !S.step || arriving() }),
         confirmButton('Start the zoo over', () => step(() => { endRound(); toMap(); S.step = 0; }), 'b danger', {}, 'Empty the whole zoo?'))),
     h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: S.effects, onChange: (e) => { S.effects = e.target.checked; push(false); } }), 'Chimes and pops on the TV'),
     h('p', { class: 'fine' }, 'The space bar presses the big button. Everything is kept in this browser, so you can stop and carry on another day.'));
