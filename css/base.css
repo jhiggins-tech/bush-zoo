@@ -23,7 +23,7 @@ button{cursor:pointer;touch-action:manipulation}
 .card .pic{position:relative;overflow:hidden;border-radius:18px}.card .pic.zoom{border:5px solid var(--ink)}
 .card .pic img{position:absolute;max-width:none;visibility:hidden}
 .card .foot{display:flex;align-items:center;justify-content:center;gap:20px;max-width:100%}
-.card .text{font:400 60px/1.1 var(--title);text-align:center;white-space:pre-line;text-wrap:balance}
+.card .text{font:400 60px/1.1 var(--title);text-align:center;white-space:pre-line;text-wrap:balance;padding:0 10px}
 .card .text.long{font:800 40px/1.2 Nunito,sans-serif}.card .text.yes{color:var(--rust)}
 .card .spk{width:92px;flex:none}.card .spk svg{display:block;width:100%;overflow:visible}
 .card .spk path{transition:opacity .2s}.card .spk [class]{opacity:.25}

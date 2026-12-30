@@ -3,6 +3,7 @@
 // shown first, and "question" is the reply, shown once it has been found.
 import { uid, clone, has } from './common.js';
 
+export const STARTER = 2;                             // the starter set's edition, so browsers with an older one can be offered the new one
 export const PER_TOPIC = 5, MAX_TOPICS = 6, WORD_MAX = 60, ZOOM_MIN = 1.5, ZOOM_MAX = 40, ZOOM_MS = 15000;
 export const AUDIO_MAX_BYTES = 2 * 1024 * 1024;
 const VERSION = 4;
@@ -106,10 +107,12 @@ async function run(mode, fn) {
   return new Promise((ok, no) => { const t = d.transaction('sets', mode), r = fn(t.objectStore('sets')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error || new Error('storage is full')); });
 }
 export const getSet = async (id) => (id ? (await run('readonly', (s) => s.get(id)))?.set ?? null : null);
-export const putSet = (set) => run('readwrite', (s) => s.put({ id: set.id, name: set.name, updated: Date.now(), count: questionsOf(set).filter((q) => !isEmpty(q)).length, set }));
+export const putSet = (set) => run('readwrite', (s) => s.put({ id: set.id, name: set.name, updated: Date.now(), count: questionsOf(set).filter((q) => !isEmpty(q)).length, starter: set.starter || 0, set }));
 export const dropSet = (id) => run('readwrite', (s) => s.delete(id));
-export const listSets = async () => (await run('readonly', (s) => s.getAll())).map(({ id, name, updated, count }) => ({ id, name, updated, count })).sort((a, b) => a.name.localeCompare(b.name));
-export async function addStarter() {
+export const listSets = async () => (await run('readonly', (s) => s.getAll())).map(({ id, name, updated, count, starter = 0 }) => ({ id, name, updated, count, starter })).sort((a, b) => a.name.localeCompare(b.name));
+export const needsStarter = (sets) => !sets.some((s) => s.starter >= STARTER);
+export async function addStarter(taken = []) {
   const res = await fetch('sets/starter.json'); if (!res.ok) throw new Error(`the site said ${res.status}`);
-  const set = readSet(await res.json()); await putSet(set); return set;
+  const set = readSet(await res.json()), names = taken.map((s) => s.name); for (let n = 2, base = set.name; names.includes(set.name); n++) set.name = `${base} (${n})`;
+  await putSet(set); return set;
 }
