@@ -1,8 +1,8 @@
 // The host window: the adult's controls. It owns the state (see state.js); every button changes the
 // state and sends it to the TV.
 import { h, fill, btn, confirmButton, clone, has, uid } from './common.js';
-import { getSet, listSets, addStarter, animalOf, animalPicture, imageUrl, isAudio, isEmpty, MAX_TOPICS } from './sets.js';
-import { loadState, saveState, revealAt, channel, BATCH, UPGRADES } from './state.js';
+import { getSet, listSets, addStarter, animalsFor, animalPicture, imageUrl, isAudio, isEmpty, cueFor, ANIMALS, ARRIVALS, MAX_TOPICS } from './sets.js';
+import { loadState, saveState, revealAt, channel, openSigns, deal, BATCH, UPGRADES } from './state.js';
 import { Card, revealLength, nextStep, plainAnswer } from './card.js';
 
 const app = document.getElementById('app'), me = uid(), $ = (s) => app.querySelector(s);
@@ -21,33 +21,44 @@ const send = channel((m) => {
 function push(act = true) { S.rev++; saveState(S); send('state', { state: S, act }); }
 
 /* ---------- what can happen ---------- */
-const done = () => (S.done[S.setId] ||= []), isDone = (q) => done().includes(q.id);
-const topics = () => (set?.topics || []).slice(0, MAX_TOPICS), usable = (t) => t.questions.filter((q) => !isEmpty(q));
+const used = () => (S.used[S.setId] ||= {}), isUsed = (q) => !!used()[q.id];
+const topics = () => (set?.topics || []).slice(0, MAX_TOPICS), usable = (t) => t.questions.filter((q) => !isEmpty(q)), signs = () => openSigns(set, S.step);
 const topic = () => topics().find((t) => t.id === S.topic), question = () => (S.mode === 'card' ? topic()?.questions.find((q) => q.id === S.qid) : null);
-const nextIn = (t) => t && usable(t).find((q) => !isDone(q));
+const roundTopic = () => S.round && topics().find((t) => t.id === S.round.topic), size = () => S.round?.ids.length || BATCH, complete = () => !!S.round && S.paws >= size();
+const dealt = () => roundTopic()?.questions.find((q) => q.id === S.round.ids[S.paws]);          // the question this round is up to
+const the = (a) => `the ${ANIMALS[a].toLowerCase()}`, coming = () => ARRIVALS[S.step];              // who arrives next, if anyone is left
 // Every step can be taken back. The reveal is remembered paused, so a card comes back where it was left.
 function step(fn) { const was = clone(S); was.reveal = { ms: revealAt(S), since: null }; past.push(was); if (past.length > 40) past.shift(); note = ''; fn(); push(); paint(); }
 function undo() { const was = past.pop(); if (!was) return; const { effects, rate, rev, sound } = S; S = { ...was, effects, rate, rev, at: 0, sound: { n: sound.n + 1, on: false } }; push(); paint(); }
 
 const showCats = () => step(() => { S.mode = 'cats'; S.qid = null; S.found = false; });
-const showZoo = () => step(() => { S.mode = 'zoo'; S.qid = null; S.found = false; });
+const showZoo = () => step(() => { S.mode = 'zoo'; S.meet = null; S.qid = null; S.found = false; });
 function ask(t, q) {
   if (!q) return;
   step(() => {
-    const now = Date.now(), near = S.mode === 'card' && S.topic === t.id; S.at = now + (near ? 450 : 1700);          // time for the camera to get there
+    if (S.round?.topic !== t.id) { S.round = { topic: t.id, ids: deal(t, used()) }; S.paws = 0; }          // a new round: five from this animal's bank
+    const ids = S.round.ids, k = ids.indexOf(q.id); if (k > S.paws) [ids[k], ids[S.paws]] = [ids[S.paws], ids[k]]; else if (k < 0) ids[S.paws] = q.id;
+    const now = Date.now(), near = S.mode === 'card' && S.topic === t.id; S.at = now + (near ? 450 : 1700); S.meet = null;          // time for the camera to get there
     Object.assign(S, { mode: 'card', topic: t.id, qid: q.id, found: false, reveal: { ms: 0, since: S.at + 500 }, sound: { n: S.sound.n + 1, on: isAudio(q.audio) } });
   });
 }
-const found = () => step(() => { const q = question(); S.reveal = { ms: revealAt(S), since: null }; S.found = true; S.sound.on = false; if (!isDone(q)) { done().push(q.id); S.paws = Math.min(BATCH, S.paws + 1); } });
-const unlock = () => step(() => { S.mode = 'zoo'; S.qid = null; S.found = false; S.paws = 0; if (S.step < UPGRADES) S.step++; else S.party++; });
+const pick = (t) => ask(t, S.round?.topic === t.id ? dealt() : t.questions.find((q) => q.id === deal(t, used())[0]));
+const found = () => step(() => { const q = question(); S.reveal = { ms: revealAt(S), since: null }; S.found = true; S.sound.on = false; used()[q.id] = ++S.count; S.paws = Math.min(size(), S.paws + 1); });
+const endRound = () => Object.assign(S, { round: null, paws: 0, topic: null, qid: null, found: false });
+const unlock = () => step(() => { endRound(); S.mode = 'zoo'; S.meet = null; if (S.step < UPGRADES) S.step++; else S.party++; });
+// An animal arrives in three beats, each waiting for the host to finish talking: the empty patch, the animal, its home.
+const meet = () => step(() => { endRound(); S.meet = { a: coming(), beat: 1 }; S.mode = 'meet'; });
+const beat = () => step(() => { S.meet = { ...S.meet, beat: S.meet.beat + 1 }; if (S.meet.beat === 3) S.step++; });
 // The big button is always the next sensible thing, so a whole session can be run from it (or the space bar).
 function main() {
   if (!set) return { label: 'Choose a question set', off: true };
+  if (S.mode === 'meet' && S.meet.beat < 3) return { label: S.meet.beat === 1 ? `Bring in ${the(S.meet.a)}` : 'Build its home', go: beat };
   if (S.mode === 'card' && !S.found) return { label: 'Found it!', go: found };
-  if (S.paws >= BATCH) return { label: S.step < UPGRADES ? 'Unlock the zoo!' : 'Celebrate!', go: unlock };
-  if (S.mode === 'card') { const t = topic(), q = nextIn(t); return q ? { label: 'Next question', go: () => ask(t, q) } : { label: 'Back to the categories', go: showCats }; }
-  if (S.mode === 'cats') return { label: topics().some(nextIn) ? 'Pick a category' : 'Every question is found', off: true };
-  return { label: 'Show the categories', go: showCats };
+  if (complete()) return coming() ? { label: 'Meet the next animal!', go: meet } : { label: S.step < UPGRADES ? 'Grow the zoo!' : 'Celebrate!', go: unlock };
+  if (S.round) return { label: S.mode === 'card' ? 'Next question' : `Carry on with ${roundTopic().name || 'the round'}`, go: () => ask(roundTopic(), dealt()) };
+  if (!signs().length) return coming() ? { label: `Meet ${the(coming())}`, go: meet } : { label: 'This set has no questions', off: true };
+  if (S.mode === 'cats') return { label: 'Pick a sign', off: true };
+  return S.mode === 'meet' && signs().some((x) => x.a === S.meet.a) ? { label: 'Show its sign', go: showCats } : { label: 'Show the signs', go: showCats };
 }
 const setReveal = (ms, run) => { S.reveal = { ms, since: run ? Date.now() : null }; push(); paintNow(); };
 const setSound = (on) => { S.sound = { n: S.sound.n + 1, on }; push(); paintNow(); };
@@ -55,8 +66,11 @@ const setSound = (on) => { S.sound = { n: S.sound.n + 1, on }; push(); paintNow(
 /* ---------- sets ---------- */
 async function refresh() { sets = await listSets(); paint(); }
 async function openSet(id, keep) {
-  set = await getSet(id).catch(() => null); S.setId = set ? id : null;
-  if (!keep || !topic()?.questions.some((q) => q.id === S.qid)) { if (S.mode !== 'zoo') { S.mode = 'zoo'; S.qid = null; S.found = false; } if (!keep) past = []; }
+  set = await getSet(id).catch(() => null); S.setId = set ? id : null; if (!keep) past = [];
+  const t = keep && roundTopic();                                       // an edited set carries on where it was, without any questions that have gone
+  if (t) S.round.ids = S.round.ids.filter((q, i) => i < S.paws || t.questions.some((x) => x.id === q && !isEmpty(x)));
+  if (S.round && !t) endRound();
+  if (S.mode === 'card' && !question()) S.mode = 'zoo'; else if (!keep && S.mode === 'cats') S.mode = 'zoo';
   push(false); await refresh();
 }
 
@@ -75,10 +89,11 @@ function paintTop() {
   const say = note || (on && !tv.started ? 'Drag the TV window to the TV, then press Start the zoo on it.' : on && tv.blocked ? 'The TV has no sound yet. Click once anywhere on the TV window.' : '');
   $('.warn').hidden = !say; $('.warn').textContent = say;
 }
+const cue = ({ a, beat }) => h('div', { class: 'cue' }, h('img', { src: animalPicture(a), alt: '' }), h('div', {}, h('b', {}, ANIMALS[a]), h('p', {}, cueFor(set, a)), h('p', { class: 'fine' }, ['', 'The TV shows an empty patch. Who could be coming?', `The TV shows ${the(a)} and its name.`, 'The TV shows its new home being built.'][beat])));
 let mini = null, slider = null, clock = null;
 function paintNow() {
   const box = $('.now'), q = question(), m = main(), len = q ? revealLength(q) : 0, running = S.reveal.since != null;
-  const hold = h('div', { class: 'hold' }), view = h('div', { class: 'mini' }, q ? hold : h('div', { class: 'empty' }, S.mode === 'cats' ? 'The TV is showing the categories. Ask the kids to pick an animal.' : 'The TV is showing the zoo.'));
+  const hold = h('div', { class: 'hold' }), view = h('div', { class: 'mini' }, q ? hold : S.mode === 'meet' ? cue(S.meet) : h('div', { class: 'empty' }, S.mode === 'cats' ? 'The TV is showing the signs. Ask the kids to pick an animal.' : 'The TV is showing the zoo.'));
   slider = clock = mini = null;
   const answer = q && (plainAnswer(q.question) || q.wordReveal?.word), pic = q && imageUrl(q.question_image);
   fill(box, view, q ? h('div', { class: 'answer' }, 'Answer: ', h('b', {}, answer || (pic ? '' : 'none written')), pic ? h('img', { src: pic, alt: 'Answer picture', referrerpolicy: 'no-referrer' }) : null) : null,
@@ -89,7 +104,8 @@ function paintNow() {
         q.wordReveal ? btn('Next letters', () => setReveal(nextStep(q, revealAt(S)), false)) : null, btn('Show it all', () => setReveal(len, false)),
         [[0.5, 'Slow'], [1, 'Normal'], [2, 'Fast']].map(([r, l]) => btn(l, () => { const ms = revealAt(S), on = S.reveal.since != null; S.rate = r; setReveal(ms, on); }, S.rate === r ? 'on' : '', { 'aria-pressed': String(S.rate === r) })))) : null,
     q && !S.found && isAudio(q.audio) ? h('div', { class: 'panel' }, h('h2', {}, 'Sound'), h('div', { class: 'tools' }, btn(S.sound.on ? 'Play from the start' : 'Play again', () => setSound(true)), btn('Stop', () => setSound(false), '', { disabled: !S.sound.on }))) : null,
-    h('div', { class: 'tools' }, btn('Undo', undo, '', { disabled: !past.length }), S.mode !== 'cats' && set ? btn('Categories', showCats) : null, S.mode !== 'zoo' ? btn('Just the zoo', showZoo) : null));
+    h('div', { class: 'tools' }, btn('Undo', undo, '', { disabled: !past.length }), S.mode === 'zoo' && complete() ? null : S.mode !== 'zoo' ? btn('Just the zoo', showZoo) : null,
+      S.round && !complete() ? confirmButton('End this round', () => step(() => { endRound(); S.mode = signs().length ? 'cats' : 'zoo'; }), 'b', {}, 'Lose its paw prints?') : null));
   const toggle = clock || {};
   if (q) { const fit = () => { const k = Math.min(view.clientWidth / 878, view.clientHeight / 566); hold.style.transform = `translate(${(view.clientWidth - 802 * k) / 2}px,${(view.clientHeight - 498 * k) / 2}px) scale(${k})`; }; new ResizeObserver(fit).observe(view); fit(); mini = new Card(hold); mini.show(q, S.found); }
 }
@@ -98,15 +114,18 @@ function paintSide() {
   fill($('.side'),
     h('div', { class: 'tools' }, sets.length ? h('select', { 'aria-label': 'Question set', onChange: (e) => openSet(e.target.value) }, S.setId ? null : h('option', { value: '' }, 'Choose a question set'), sets.map((s) => h('option', { value: s.id, selected: s.id === S.setId }, `${s.name} (${s.count})`))) : h('p', {}, 'There are no question sets in this browser yet.'),
       sets.length ? null : btn('Add the starter set', async () => { try { const s = await addStarter(); await openSet(s.id); } catch (e) { note = `Could not add the starter set: ${e.message}`; paintTop(); } }, 'gold')),
-    topics().map((t, i) => { const all = usable(t), n = all.filter(isDone).length, next = nextIn(t);
-      return h('div', { class: 'cat' + (cur && S.topic === t.id ? ' on' : '') }, h('button', { type: 'button', class: 'top', disabled: !all.length, onClick: () => ask(t, next || all[0]) }, h('img', { src: animalPicture(animalOf(set, i)), alt: '' }), h('span', { class: 'nm' }, t.name || `Category ${i + 1}`), h('span', { class: 'count' }, `${n} of ${all.length} found`)),
-        h('div', { class: 'qs' }, t.questions.map((q, k) => h('button', { type: 'button', class: (isDone(q) ? 'did ' : '') + (cur?.id === q.id ? 'cur' : ''), disabled: isEmpty(q), title: [q.answer, plainAnswer(q.question)].filter(has).join(': ') || 'Question ' + (k + 1), 'aria-label': `Question ${k + 1}${isDone(q) ? ', found' : ''}`, onClick: () => ask(t, q) }, k + 1)))); }),
-    set && done().length ? confirmButton('Use these questions again', () => step(() => { S.done[S.setId] = []; if (S.mode === 'card') { S.mode = 'cats'; S.qid = null; S.found = false; } }), 'b', {}, 'Untick them all?') : null,
-    h('div', { class: 'panel' }, h('div', { class: 'paws' }, Array.from({ length: BATCH }, (_, i) => h('i', { class: i < S.paws ? 'y' : '' })), S.paws >= BATCH ? 'Ready to unlock' : `${BATCH - S.paws} more to unlock`),
+    topics().map((t, i) => {
+      const a = animalsFor(set)[i], all = usable(t), fresh = all.filter((q) => !isUsed(q)).length, open = signs().some((x) => x.t === t), mine = S.round?.topic === t.id, off = !open || (S.round && !mine) || (mine && complete()) || S.mode === 'meet';
+      return h('div', { class: 'cat' + (mine ? ' on' : '') + (open ? '' : ' shut') }, h('button', { type: 'button', class: 'top', disabled: off, onClick: () => pick(t) }, h('img', { src: animalPicture(a), alt: '' }), h('span', { class: 'nm' }, t.name || `Category ${i + 1}`),
+        h('span', { class: 'count' }, !all.length ? 'No questions' : !open ? `Opens with ${the(a)}` : fresh ? `${fresh} fresh of ${all.length}` : `All ${all.length} used, repeating`)),
+        h('div', { class: 'qs' }, t.questions.map((q, k) => { const got = mine && S.round.ids.indexOf(q.id) >= 0 && S.round.ids.indexOf(q.id) < S.paws;
+          return h('button', { type: 'button', class: (isUsed(q) ? 'did ' : '') + (cur?.id === q.id ? 'cur ' : '') + (mine && !got && S.round.ids.includes(q.id) ? 'next' : ''), disabled: isEmpty(q) || off || got, title: [q.answer, plainAnswer(q.question)].filter(has).join(': ') || 'Question ' + (k + 1), 'aria-label': `Question ${k + 1}${isUsed(q) ? ', used before' : ''}`, onClick: () => ask(t, q) }, k + 1); }))); }),
+    set && Object.keys(used()).length ? confirmButton('Make every question fresh again', () => step(() => { S.used[S.setId] = {}; }), 'b', {}, 'Untick them all?') : null,
+    h('div', { class: 'panel' }, h('div', { class: 'paws' }, Array.from({ length: size() }, (_, i) => h('i', { class: i < S.paws ? 'y' : '' })), complete() ? 'Round finished' : S.round ? `${size() - S.paws} more this round` : 'No round going'),
       h('div', { class: 'meter', role: 'img', 'aria-label': `${S.step} of ${UPGRADES} upgrades` }, h('div', { style: `width:${S.step / UPGRADES * 100}%` })),
       h('p', { class: 'fine' }, `${S.step} of ${UPGRADES} upgrades built. ${S.step < UPGRADES ? `Next: ${HOMES[STEPS[S.step]]}.` : 'The zoo is finished!'}`),
-      h('div', { class: 'tools' }, btn('Grow the zoo now', () => step(() => { S.mode = 'zoo'; S.qid = null; S.found = false; S.step++; }), '', { disabled: S.step >= UPGRADES }), btn('Take one upgrade back', () => step(() => { S.step--; }), '', { disabled: !S.step }),
-        confirmButton('Start the zoo over', () => step(() => { Object.assign(S, { step: 0, paws: 0, mode: 'zoo', qid: null, found: false }); }), 'b danger', {}, 'Empty the whole zoo?'))),
+      h('div', { class: 'tools' }, btn('Grow the zoo now', () => step(() => { S.mode = 'zoo'; S.meet = null; S.qid = null; S.found = false; S.step++; }), '', { disabled: S.step >= UPGRADES }), btn('Take one upgrade back', () => step(() => { if (S.mode === 'meet') { S.mode = 'zoo'; S.meet = null; } S.step--; if (S.round && !signs().some((x) => x.t.id === S.round.topic)) { endRound(); if (S.mode === 'card') S.mode = 'zoo'; } }), '', { disabled: !S.step }),
+        confirmButton('Start the zoo over', () => step(() => { endRound(); Object.assign(S, { step: 0, mode: 'zoo', meet: null }); }), 'b danger', {}, 'Empty the whole zoo?'))),
     h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: S.effects, onChange: (e) => { S.effects = e.target.checked; push(false); } }), 'Chimes and pops on the TV'),
     h('p', { class: 'fine' }, 'The space bar presses the big button. Everything is kept in this browser, so you can stop and carry on another day.'));
 }
@@ -122,7 +141,7 @@ let last = 0; (function frame(t) { requestAnimationFrame(frame); const dt = Math
 
 send('claim', { id: me }); send('ask-tv');
 document.fonts.load('60px Chango').finally(async () => {
-  try { if (S.setId) set = await getSet(S.setId); if (!set) { S.setId = null; if (S.mode !== 'zoo') S.mode = 'zoo'; } sets = await listSets(); if (!set && sets.length === 1) return openSet(sets[0].id); }
+  try { if (S.setId) set = await getSet(S.setId); if (!set) { S.setId = null; endRound(); S.mode = 'zoo'; S.meet = null; } sets = await listSets(); if (!set && sets.length === 1) return openSet(sets[0].id); }
   catch (e) { note = `This browser would not open its storage: ${e.message}`; }
   push(false); paint();
 });

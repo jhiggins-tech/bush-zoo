@@ -10,6 +10,7 @@ function note(f, at, len, { type = 'triangle', gain = 0.16, to = f } = {}) {
 const tunes = {
   pop: () => note(420, 0, 0.11, { to: 820, gain: 0.12 }),
   hello: () => { note(392, 0, 0.16); note(523, 0.1, 0.22); },
+  arrive: () => { [262, 330, 392].forEach((f, i) => note(f, i * 0.22, 0.2, { to: f * 1.25 })); [523, 659, 784].forEach((f) => note(f, 0.95, 0.9, { gain: 0.09 })); },
   found: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.42)),
   grow: () => { [392, 523, 659, 784].forEach((f, i) => note(f, i * 0.14, 0.32)); [523, 659, 784, 1047].forEach((f) => note(f, 0.62, 1.3, { gain: 0.09 })); },
 };
