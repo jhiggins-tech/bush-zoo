@@ -12,10 +12,26 @@ const KINDS = [['iVBOR', 'png'], ['/9j/', 'jpeg'], ['R0lGOD', 'gif'], ['UklGR', 
 // A picture's address, ready for <img>. Bare base64 gets the label it is missing.
 export function imageUrl(v) { const s = String(v ?? '').trim(), k = KINDS.find(([a]) => s.startsWith(a)); return !isImage(s) ? '' : k ? `data:image/${k[1]};base64,${s}` : s; }
 
-// The animals that can ask questions, in the order categories get them, and where each one lives.
-export const ANIMALS = { koala: 'Koala', lori: 'Lorikeet', roo: 'Kangaroo', wombat: 'Wombat', croc: 'Crocodile', echidna: 'Echidna' };
-const NAMES = Object.keys(ANIMALS);
-export const animalOf = (set, i) => (ANIMALS[set.topics[i]?.animal] ? set.topics[i].animal : NAMES[i % NAMES.length]);
+// The animals that ask questions, in the order they arrive. Each has one category, and its sign opens when it moves in.
+export const ANIMALS = { roo: 'Kangaroo', koala: 'Koala', croc: 'Crocodile', lori: 'Lorikeet', wombat: 'Wombat', echidna: 'Echidna' };
+export const ARRIVALS = Object.keys(ANIMALS);
+// Which animal has which category: the ones chosen in the builder first, then whoever is left, in order.
+export function animalsFor(set) {
+  const got = set.topics.map(() => null), free = new Set(ARRIVALS);
+  set.topics.forEach((t, i) => { if (free.delete(t.animal)) got[i] = t.animal; });
+  return got.map((a, i) => { if (a) return a; const [b] = free; free.delete(b); return b || ARRIVALS[i % ARRIVALS.length]; });
+}
+export const animalOf = (set, i) => animalsFor(set)[i];
+// What the host can read out when an animal arrives. A set can carry its own words in "cues".
+export const CUES = {
+  roo: 'Kangaroos get about by hopping. A baby is called a joey, and it rides in mum’s pouch.',
+  koala: 'Koalas sleep for most of the day and eat gum leaves. They look like bears, but they aren’t: they have a pouch.',
+  croc: 'Crocodiles can hold their breath for a very long time. They lie still in the water and wait.',
+  lori: 'Lorikeets are noisy little parrots. The tip of their tongue is like a brush, for licking up nectar.',
+  wombat: 'Wombats are great diggers and live in burrows. Their poo is shaped like cubes!',
+  echidna: 'Echidnas are covered in spines and lay eggs. They slurp up ants with a long, sticky tongue.',
+};
+export const cueFor = (set, a) => (has(set?.cues?.[a]) ? set.cues[a] : CUES[a]);
 export const animalPicture = (a) => `zoo/a/${a}.webp`;
 
 export const newQuestion = () => ({ id: uid(), answer: '', question: '' });
@@ -57,6 +73,7 @@ export function check(set) {
   set.topics.forEach((t, ti) => {
     const tn = t.name.trim() || `Category ${ti + 1}`;
     if (!t.name.trim()) out.push(`Category ${ti + 1} has no name.`);
+    const n = t.questions.filter((q) => !isEmpty(q)).length; if (n && n < PER_TOPIC) out.push(`${tn} has ${n} question${n === 1 ? '' : 's'}, so its rounds will be shorter than ${PER_TOPIC}.`);
     t.questions.forEach((q, i) => {
       const w = `${tn}, question ${i + 1}`;
       if (isEmpty(q)) return out.push(`${w} is empty, so it will be skipped.`);

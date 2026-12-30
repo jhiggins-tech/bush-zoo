@@ -86,3 +86,5 @@ audio{width:100%}
 .part>header{display:flex;align-items:center;justify-content:space-between;gap:10px}.part>header b{font-weight:900;font-size:15px}
 .adds{display:flex;flex-wrap:wrap;gap:8px}.list>.names{grid-template-columns:minmax(0,1fr)}
 .md i{background:#f3e2bd}
+.cues{border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--surface);margin-top:4px}.cues summary{cursor:pointer;font-weight:900;min-height:30px;line-height:30px}
+.cuecard{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 10px;align-items:center;margin-top:12px;font-weight:800}.cuecard img{width:40px;height:32px;object-fit:contain}.cuecard textarea{grid-column:1/-1;font-size:14px}

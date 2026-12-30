@@ -33,10 +33,13 @@ async function show(k, s, live) {
 const cam = [1.02, 0, 0], from = [1.02, 0, 0], to = [1.02, 0, 0]; let cam0 = -1e9;
 function camera(k, now, put = [0.5, 0.5], near = 1) {
   const [x, y, z] = k ? [LOOK[k][0], LOOK[k][1], LOOK[k][2] * near] : [W / 2, H / 2, 1.02], fit = (v, s, e, p) => Math.min(-e * s, Math.max(100 - 100 * s + e * s, p * 100 - v * s)) / 100;   // e keeps the outermost sliver of the painting off screen
+  const old = to.join();
+  to[0] = z; to[1] = fit(x / W * 100, z, 0.5, put[0]); to[2] = fit(y / H * 100, z, 0.9, put[1]); if (to.join() === old && !now) { return performance.now() - cam0 < 1800; }          // already there, or on the way
   for (let i = 0; i < 3; i++) from[i] = cam[i];
-  to[0] = z; to[1] = fit(x / W * 100, z, 0.5, put[0]); to[2] = fit(y / H * 100, z, 0.9, put[1]); cam0 = now || rm.matches ? -1e9 : performance.now();
+  cam0 = now || rm.matches ? -1e9 : performance.now(); return true;
 }
 export const lookAt = (animal, now) => camera(HOME[animal] || null, now, [0.3, 0.52], animal === 'croc' ? 1.3 : 1);
+export const lookHome = (animal, now) => camera(HOME[animal], now);
 export const lookOut = (now) => camera(null, now);
 
 /* one picture per screen refresh. If the card can't keep up the picture is drawn smaller; once it is
@@ -89,12 +92,13 @@ export function jump(n) {
   if (Gfx.ok) { life(false); preload(); }
 }
 // The next upgrade: fly in, paint it on, let the animals and visitors arrive, fly out.
-export async function grow(painted) {
+// stay: keep looking at it afterwards, while the host is talking.
+export async function grow(painted, stay) {
   if (!Gfx.ok || at >= STEPS.length) return; rush = false;
   const t = ++token, go = async (ms) => { await wait(ms, true); return token === t; }, [k, s] = STEPS[at], last = k === 'gate' && s === 2;
-  camera(k); await wait(2000); if (token !== t) return;
+  if (camera(k)) await wait(2000); if (token !== t) return;
   await show(k, s, true); if (token !== t) return;
   at++; painted?.(); preload(); Zoo.set(k, s, true); life(true, k); if (last) party();
   if (!await go(k === 'gate' ? (last ? 7500 : 3500) : Zoo.arrives(k, s) ? 4400 : 1800)) return;
-  camera(); await go(1800);
+  if (stay) return; camera(); await go(1800);
 }

@@ -6,7 +6,7 @@ import { clipEditor, isEmbedded } from './clip.js';
 import { pictureDrop, isInside } from './shot.js';
 import { wordEditor } from './letters.js';
 import { dragRows, freeName } from './arrange.js';
-import { check, readSet, blankSet, newQuestion, newTopic, questionsOf, isImage, imageUrl, isAudio, isEmpty, listSets, getSet, putSet, dropSet, addStarter, download, fileName, animalOf, animalPicture, ANIMALS, ZOOM_MIN, ZOOM_MAX, ZOOM_MS, MAX_TOPICS } from '../sets.js';
+import { check, readSet, blankSet, newQuestion, newTopic, questionsOf, isImage, imageUrl, isAudio, isEmpty, listSets, getSet, putSet, dropSet, addStarter, download, fileName, animalsFor, animalPicture, ANIMALS, CUES, ZOOM_MIN, ZOOM_MAX, ZOOM_MS, MAX_TOPICS } from '../sets.js';
 import { Card, revealLength, zoomRect, plainAnswer } from '../card.js';
 import { channel } from '../state.js';
 
@@ -60,6 +60,13 @@ function addPicked() {
   if (blank) set.topics = []; set.topics.push(...fresh); adding = null; sel = fresh[0].questions[0]?.id ?? sel; structural();
 }
 
+// Each animal has one category, so choosing one that is taken swaps the two.
+function giveAnimal(ti, a) { const now = animalsFor(set), other = now.indexOf(a); set.topics.forEach((t, i) => { t.animal = now[i]; }); if (other >= 0) set.topics[other].animal = now[ti]; set.topics[ti].animal = a; structural(); }
+// The words the host reads out when an animal arrives. Only the ones that have been changed are kept in the set.
+let cuesOpen = false;
+const cueCards = () => h('details', { class: 'cues', open: cuesOpen, onToggle: (e) => { cuesOpen = e.target.open; } }, h('summary', {}, 'Cue cards'), h('p', { class: 'mut' }, 'For you to read out as each animal arrives. Only the host window shows them.'),
+  Object.entries(ANIMALS).map(([a, name]) => h('label', { class: 'cuecard' }, h('img', { src: animalPicture(a), alt: '' }), h('span', {}, name), h('textarea', { id: 'set-cue-' + a, rows: 3, placeholder: CUES[a], value: set.cues?.[a] ?? '', onInput: (e) => { const v = e.target.value; set.cues = { ...set.cues, [a]: v }; if (!has(v)) delete set.cues[a]; if (!Object.keys(set.cues).length) delete set.cues; touched(); } }))));
+
 /* ---------- building blocks ---------- */
 const field = (label, input, hint) => h('label', { class: 'f' }, h('span', {}, label), input, hint ? h('small', {}, hint) : null);
 const tick = (label, on, fn) => h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: on, onChange: (e) => fn(e.target.checked) }), h('span', {}, label));
@@ -82,14 +89,15 @@ function paintHead() {
     h('select', { id: 'which', 'aria-label': 'Question set', onChange: async (e) => use(await getSet(e.target.value)) }, sets.map((s) => h('option', { value: s.id, selected: s.id === set.id }, s.name))),
     btn('New', () => { const s = blankSet(); s.name = named(s.name); keep(s, 'Started a new set.'); }), btn('Copy', () => { const s = clone(set); s.id = uid(); s.name = named(s.name); keep(s, `This is a copy, called ${s.name}.`); }),
     confirmButton('Delete', async () => { clearTimeout(timer); timer = 0; const name = set.name; await dropSet(set.id); tell('set-saved', { id: set.id }); sets = await listSets(); if (sets.length) use(await getSet(sets[0].id), `Deleted ${name}.`); else keep(blankSet(), `Deleted ${name}.`); }, 'b danger', {}, 'Delete this set?'),
-    btn('Import', () => file.click()), file, btn('Export JSON', () => { download(set); say(`Saved ${fileName(set)} to your downloads.`); }, 'gold'), h('a', { class: 'b', href: 'host.html', target: 'bush-zoo-host' }, 'Host'));
+    btn('Import', () => file.click()), file, sets.some((s) => /^Bush zoo starter/.test(s.name) && s.count >= 60) ? null : btn('Add the starter set', async () => { try { await save(); const s = await addStarter(); s.name = named(s.name); await keep(s, `Added the starter set, called ${s.name}.`); } catch (e) { say(`Could not add the starter set: ${e.message}`); } }), btn('Export JSON', () => { download(set); say(`Saved ${fileName(set)} to your downloads.`); }, 'gold'), h('a', { class: 'b', href: 'host.html', target: 'bush-zoo-host' }, 'Host'));
 }
 function paintChecks() { const all = check(set), was = $('.checks details')?.open; fill($('.checks'), all.length ? h('details', { open: was || null }, h('summary', {}, `${all.length} thing${all.length === 1 ? '' : 's'} to check`), h('ul', {}, all.map((x) => h('li', {}, x)))) : null); }
 function paintList() {
   const box = $('.list'), top = box.scrollTop, focus = document.activeElement?.id || ''; if (/^(topic|set)-/.test(focus)) return markRows();          // never rebuild a field being typed in
-  fill(box, h('div', { class: 'names' }, field('Set name', bind(set, 'name', { id: 'set-name', maxlength: 60 }))),
+  const whose = animalsFor(set);
+  fill(box, h('div', { class: 'names' }, field('Set name', bind(set, 'name', { id: 'set-name', maxlength: 60 })), cueCards()),
     set.topics.map((t, ti) => h('div', { class: 'topic', 'data-t': t.id }, h('div', { class: 'th' },
-      h('span', { class: 'face', title: `${ANIMALS[animalOf(set, ti)]} asks these questions` }, h('img', { src: animalPicture(animalOf(set, ti)), alt: '' }), h('select', { 'aria-label': 'Animal that asks these questions', onChange: (e) => { t.animal = e.target.value; structural(); } }, Object.entries(ANIMALS).map(([k, v]) => h('option', { value: k, selected: k === animalOf(set, ti) }, v)))),
+      h('span', { class: 'face', title: `${ANIMALS[whose[ti]]} asks these questions` }, h('img', { src: animalPicture(whose[ti]), alt: '' }), h('select', { 'aria-label': 'Animal that asks these questions', onChange: (e) => giveAnimal(ti, e.target.value) }, Object.entries(ANIMALS).map(([k, v]) => h('option', { value: k, selected: k === whose[ti] }, v)))),
       bind(t, 'name', { id: 'topic-' + t.id, class: 'tname', placeholder: `Category ${ti + 1}`, 'aria-label': `Category ${ti + 1} name`, maxlength: 40 }),
       btn('↑', () => { set.topics.splice(ti - 1, 0, ...set.topics.splice(ti, 1)); structural(); }, 'i', { disabled: !ti, 'aria-label': 'Move category up' }), confirmButton('✕', () => { set.topics.splice(ti, 1); if (!locate()) sel = questionsOf(set)[0]?.id ?? null; structural(); }, 'b i', { 'aria-label': 'Remove category' }, 'Remove?')),
       t.questions.map(row), btn('+ Question', () => { const q = newQuestion(); t.questions.push(q); structural(); select(q.id, true); }, 'add'))),
