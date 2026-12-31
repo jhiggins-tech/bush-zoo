@@ -6,6 +6,7 @@ import { getSet, animalOf, animalPicture, ANIMALS, ARRIVALS, isAudio } from './s
 import { loadState, revealAt, channel, openCategories, BATCH } from './state.js';
 import { Card } from './card.js';
 import { audio, sound } from './effects.js';
+import { Player, gainFor } from './loudness.js';
 import * as scene from './scene.js';
 
 const $ = (i) => document.getElementById(i), INK = '#3d2210';
@@ -124,12 +125,11 @@ function paws(mode) {
 /* ---------- a card's sound ---------- */
 function play(q) {
   const on = q && isAudio(q.audio) && S.sound.on && !S.found, key = on ? `${q.id}/${S.sound.n}` : '';
-  if (key === clipKey) return; clipKey = key; clip?.pause(); card?.playing(false); if (!on) return;
+  if (key === clipKey) return; clipKey = key; clip?.pause(); card?.playing(false); if (!on) return; gainFor(String(q.audio).trim());
   setTimeout(() => {
-    if (clipKey !== key) return; const el = clip ||= new Audio(); el.src = String(q.audio).trim(); el.loop = q.audioLoop !== false; el.currentTime = 0;
-    el.onended = () => { card?.playing(false); send('sound-over', { n: S.sound.n }); };
-    el.onerror = () => { card?.playing(false); send('sound-over', { n: S.sound.n, bad: true }); };
-    el.play().then(() => { card?.playing(true); }).catch((e) => { if (e.name === 'NotAllowedError') { blocked = true; report(); } });
+    if (clipKey !== key) return; const over = (bad) => { if (clipKey !== key) return; card?.playing(false); send('sound-over', { n: S.sound.n, bad }); };
+    (clip ||= new Player()).play(String(q.audio).trim(), q.audioLoop !== false, { still: () => clipKey === key, onended: () => over(false), onerror: () => over(true) })
+      .then((on) => { if (on) card?.playing(true); }).catch((e) => { if (e.name === 'NotAllowedError') { blocked = true; report(); } });
   }, Math.max(0, S.at - Date.now() + 500));
 }
 
@@ -138,4 +138,4 @@ let last = 0;
 (function frame(t) { requestAnimationFrame(frame); const dt = Math.min(100, (t || 0) - last); last = t || 0; card?.tick(revealAt(S), dt); })();
 if (!scene.start($('gl'))) { $('sorry').hidden = false; $('sorry').textContent = 'The zoo needs WebGL 2. Turn on hardware acceleration in the browser settings, then reload. Questions still work.'; }
 document.fonts.load('60px Chango').finally(() => { scene.jump(shown); apply(); send('hello-tv'); });
-window.zooTv = { state: () => S, shown: () => shown, view: () => view, info: scene.info };
+window.zooTv = { clip: () => clip, state: () => S, shown: () => shown, view: () => view, info: scene.info };

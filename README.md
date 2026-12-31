@@ -49,8 +49,9 @@ Then open http://localhost:8000. Each address has its own storage, so move sets 
 - `js/state.js` what the windows share: the host owns it, `localStorage` keeps it, a `BroadcastChannel` carries it
 - `js/sets.js` the question format, and storage in IndexedDB
 - `js/card.js` the self-arranging card, used by the TV, the host and the builder
+- `js/loudness.js` plays every sound clip equally loud, whoever recorded it
 - `js/scene.js` and `zoo/` the painted zoo, drawn in one WebGL 2 canvas; `js/roam.js` is the path auto scroll follows
-- `sets/starter.json` 60 questions to begin with
+- `sets/starter.json` 120 questions to begin with, twenty for each animal
 
 ## Other people's work
 

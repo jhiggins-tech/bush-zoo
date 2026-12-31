@@ -1,7 +1,7 @@
 // The host window: the adult's controls. It owns the state (see state.js); every button changes the
 // state and sends it to the TV.
 import { h, fill, btn, confirmButton, clone, has, uid } from './common.js';
-import { getSet, listSets, addStarter, animalsFor, animalPicture, imageUrl, isAudio, isEmpty, cueFor, ANIMALS, ARRIVALS, MAX_TOPICS } from './sets.js';
+import { getSet, listSets, addStarter, needsStarter, animalsFor, animalPicture, imageUrl, isAudio, isEmpty, cueFor, ANIMALS, ARRIVALS, MAX_TOPICS } from './sets.js';
 import { loadState, saveState, revealAt, channel, openCategories, deal, BATCH, UPGRADES } from './state.js';
 import { Card, revealLength, nextStep, plainAnswer } from './card.js';
 
@@ -123,7 +123,7 @@ function paintSide() {
   const cur = question();
   fill($('.side'),
     h('div', { class: 'tools' }, sets.length ? h('select', { 'aria-label': 'Question set', onChange: (e) => openSet(e.target.value) }, S.setId ? null : h('option', { value: '' }, 'Choose a question set'), sets.map((s) => h('option', { value: s.id, selected: s.id === S.setId }, `${s.name} (${s.count})`))) : h('p', {}, 'There are no question sets in this browser yet.'),
-      sets.length ? null : btn('Add the starter set', async () => { try { const s = await addStarter(); await openSet(s.id); } catch (e) { note = `Could not add the starter set: ${e.message}`; paintTop(); } }, 'gold')),
+      needsStarter(sets) ? btn(sets.some((s) => /^Bush zoo starter/.test(s.name)) ? 'Add the new starter set' : 'Add the starter set', async () => { try { const s = await addStarter(sets); await openSet(s.id); } catch (e) { note = `Could not add the starter set: ${e.message}`; paintTop(); } }, sets.length ? '' : 'gold') : null),
     topics().map((t, i) => {
       const a = animalsFor(set)[i], all = usable(t), fresh = all.filter((q) => !isUsed(q)).length, ready = open().some((x) => x.t === t), mine = S.round?.topic === t.id, off = !ready || (S.round && !mine) || (mine && complete()) || S.mode === 'meet';
       return h('div', { class: 'cat' + (mine ? ' on' : '') + (ready ? '' : ' shut') }, h('button', { type: 'button', class: 'top', disabled: off, onClick: () => pick(t) }, h('img', { src: animalPicture(a), alt: '' }), h('span', { class: 'nm' }, t.name || `Category ${i + 1}`),

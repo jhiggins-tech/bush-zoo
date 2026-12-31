@@ -6,7 +6,7 @@ import { clipEditor, isEmbedded } from './clip.js';
 import { pictureDrop, isInside } from './shot.js';
 import { wordEditor } from './letters.js';
 import { dragRows, freeName } from './arrange.js';
-import { check, readSet, blankSet, newQuestion, newTopic, questionsOf, isImage, imageUrl, isAudio, isEmpty, listSets, getSet, putSet, dropSet, addStarter, download, fileName, animalsFor, animalPicture, ANIMALS, CUES, ZOOM_MIN, ZOOM_MAX, ZOOM_MS, MAX_TOPICS } from '../sets.js';
+import { check, readSet, blankSet, newQuestion, newTopic, questionsOf, isImage, imageUrl, isAudio, isEmpty, listSets, getSet, putSet, dropSet, addStarter, needsStarter, download, fileName, animalsFor, animalPicture, ANIMALS, CUES, ZOOM_MIN, ZOOM_MAX, ZOOM_MS, MAX_TOPICS } from '../sets.js';
 import { Card, revealLength, zoomRect, plainAnswer } from '../card.js';
 import { channel } from '../state.js';
 
@@ -89,7 +89,7 @@ function paintHead() {
     h('select', { id: 'which', 'aria-label': 'Question set', onChange: async (e) => use(await getSet(e.target.value)) }, sets.map((s) => h('option', { value: s.id, selected: s.id === set.id }, s.name))),
     btn('New', () => { const s = blankSet(); s.name = named(s.name); keep(s, 'Started a new set.'); }), btn('Copy', () => { const s = clone(set); s.id = uid(); s.name = named(s.name); keep(s, `This is a copy, called ${s.name}.`); }),
     confirmButton('Delete', async () => { clearTimeout(timer); timer = 0; const name = set.name; await dropSet(set.id); tell('set-saved', { id: set.id }); sets = await listSets(); if (sets.length) use(await getSet(sets[0].id), `Deleted ${name}.`); else keep(blankSet(), `Deleted ${name}.`); }, 'b danger', {}, 'Delete this set?'),
-    btn('Import', () => file.click()), file, sets.some((s) => /^Bush zoo starter/.test(s.name) && s.count >= 60) ? null : btn('Add the starter set', async () => { try { await save(); const s = await addStarter(); s.name = named(s.name); await keep(s, `Added the starter set, called ${s.name}.`); } catch (e) { say(`Could not add the starter set: ${e.message}`); } }), btn('Export JSON', () => { download(set); say(`Saved ${fileName(set)} to your downloads.`); }, 'gold'), h('a', { class: 'b', href: 'host.html', target: 'bush-zoo-host' }, 'Host'));
+    btn('Import', () => file.click()), file, needsStarter(sets) ? btn('Add the starter set', async () => { try { await save(); const s = await addStarter(sets); await use(s, `Added the starter set, called ${s.name}.`); } catch (e) { say(`Could not add the starter set: ${e.message}`); } }) : null, btn('Export JSON', () => { download(set); say(`Saved ${fileName(set)} to your downloads.`); }, 'gold'), h('a', { class: 'b', href: 'host.html', target: 'bush-zoo-host' }, 'Host'));
 }
 function paintChecks() { const all = check(set), was = $('.checks details')?.open; fill($('.checks'), all.length ? h('details', { open: was || null }, h('summary', {}, `${all.length} thing${all.length === 1 ? '' : 's'} to check`), h('ul', {}, all.map((x) => h('li', {}, x)))) : null); }
 function paintList() {
