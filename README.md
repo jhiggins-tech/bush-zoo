@@ -28,7 +28,7 @@ A category with fewer than five questions has shorter rounds. A set can have up 
 
 ## The map view
 
-The host can put the map on the TV at any time, from **Map view** on the host window: the whole map, a close look at any home that has been built, or **Auto scroll**, where the camera slowly wanders from place to place by itself. A round that is under way waits, and the big button carries on with it.
+The host can put the map on the TV at any time except while a new animal is arriving, from **Map view** on the host window: the whole map, a close look at any home that has been built, or **Auto scroll**, where the camera slowly wanders from place to place by itself. A round that is under way waits, and the big button carries on with it.
 
 ## Questions
 
